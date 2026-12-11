@@ -58,15 +58,17 @@ public class MainMenuPanel extends UIPanel {
 		UIPanel buttonPanel = new UIPanel();
 		addChild(buttonPanel, 0.03f, 0.1f, 0.28f, 0.9f);
 
-		addMenuButton(buttonPanel, "main-panel-tutorial-button", 0f, 0.75f, 1f, 0.88f, actions::startTutorial);
-		addMenuButton(buttonPanel, "main-panel-new-single-player-game-button", 0f, 0.6f, 1f, 0.73f,
+		addMenuButton(buttonPanel, "main-panel-tutorial-button", 0f, 0.84f, 1f, 0.96f, actions::startTutorial);
+		addMenuButton(buttonPanel, "main-panel-campaign-button", 0f, 0.7f, 1f, 0.82f,
+				() -> actions.showCampaign(this::setContent, this::showMainContent));
+		addMenuButton(buttonPanel, "main-panel-new-single-player-game-button", 0f, 0.56f, 1f, 0.68f,
 				() -> showOpenPanel(Labels.getString("start-newgame"), freshMaps, Labels.getString("start-newgame-start"), actions::startNewSinglePlayerGame, null));
-		addMenuButton(buttonPanel, "start-loadgame", 0f, 0.45f, 1f, 0.58f,
+		addMenuButton(buttonPanel, "start-loadgame", 0f, 0.42f, 1f, 0.54f,
 				() -> showOpenPanel(Labels.getString("start-loadgame"), savedMaps, Labels.getString("start-loadgame-start"), actions::startLoadGame, actions::deleteSavegame));
-		addMenuButton(buttonPanel, "start-multiplayer", 0f, 0.3f, 1f, 0.43f,
+		addMenuButton(buttonPanel, "start-multiplayer", 0f, 0.28f, 1f, 0.4f,
 				() -> actions.showMultiplayerGame(this::setContent, this::showMainContent));
-		addMenuButton(buttonPanel, "settings-title", 0f, 0.15f, 1f, 0.28f, this::showSettings);
-		addMenuButton(buttonPanel, "main-panel-exit-button", 0f, 0f, 1f, 0.13f, actions::exit);
+		addMenuButton(buttonPanel, "settings-title", 0f, 0.14f, 1f, 0.26f, this::showSettings);
+		addMenuButton(buttonPanel, "main-panel-exit-button", 0f, 0f, 1f, 0.12f, actions::exit);
 
 		addChild(contentPanel, 0.32f, 0.1f, 0.97f, 0.9f);
 

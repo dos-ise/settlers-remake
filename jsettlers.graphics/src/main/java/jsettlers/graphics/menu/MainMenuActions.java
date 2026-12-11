@@ -66,6 +66,16 @@ public interface MainMenuActions {
 	void showMultiplayerGame(Consumer<UIPanel> showContent, Runnable onBack);
 
 	/**
+	 * Shows the campaign selection in the main menu's content area.
+	 *
+	 * @param showContent
+	 *            Displays a panel in the main menu's content area.
+	 * @param onBack
+	 *            Returns to the main menu content.
+	 */
+	void showCampaign(Consumer<UIPanel> showContent, Runnable onBack);
+
+	/**
 	 * Exits the application.
 	 */
 	void exit();
