@@ -15,7 +15,10 @@
 
 package jsettlers.main.android.mainmenu;
 
+import java.io.File;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -24,6 +27,7 @@ import org.androidannotations.annotations.EFragment;
 import org.androidannotations.annotations.ViewById;
 
 import android.os.Bundle;
+import android.preference.PreferenceManager;
 import android.support.annotation.Nullable;
 import android.support.v4.app.Fragment;
 import android.support.v7.app.AlertDialog;
@@ -34,6 +38,8 @@ import android.widget.FrameLayout;
 import go.graphics.android.GOSurfaceView;
 import go.graphics.area.Area;
 import go.graphics.region.Region;
+import jsettlers.common.campaign.CampaignMission;
+import jsettlers.common.campaign.ECampaign;
 import jsettlers.common.menu.EProgressState;
 import jsettlers.common.menu.EPeaceTime;
 import jsettlers.common.menu.IJoinableGame;
@@ -44,6 +50,7 @@ import jsettlers.common.menu.IMultiplayerConnector;
 import jsettlers.common.menu.IMultiplayerListener;
 import jsettlers.common.menu.IStartingGame;
 import jsettlers.graphics.localization.Labels;
+import jsettlers.graphics.menu.CampaignPanel;
 import jsettlers.graphics.menu.JoinGameMapInfo;
 import jsettlers.graphics.menu.JoinGamePanel;
 import jsettlers.graphics.menu.JoinGamePlayerSlotData;
@@ -59,7 +66,9 @@ import jsettlers.graphics.menu.MultiplayerPickerPanel;
 import jsettlers.graphics.menu.OpenMultiplayerGameInfo;
 import jsettlers.graphics.ui.UIInput;
 import jsettlers.graphics.ui.UIPanel;
+import jsettlers.logic.campaign.CampaignMapProvider;
 import jsettlers.logic.map.loading.EMapStartResources;
+import jsettlers.logic.map.loading.MapLoadException;
 import jsettlers.logic.map.loading.MapLoader;
 import jsettlers.logic.map.loading.list.MapList;
 import jsettlers.logic.map.loading.newmap.MapFileHeader;
@@ -69,6 +78,7 @@ import jsettlers.main.JSettlersGame;
 import jsettlers.main.android.R;
 import jsettlers.main.android.core.AndroidPreferences;
 import jsettlers.main.android.core.GameStarter;
+import jsettlers.main.android.core.resources.scanner.AndroidResourcesLoader;
 import jsettlers.main.android.mainmenu.navigation.MainMenuNavigator;
 
 /**
@@ -187,6 +197,43 @@ public class SharedMainMenuFragment extends Fragment implements MainMenuActions 
 				EMapStartResources.HIGH_GOODS, EPeaceTime.WITHOUT);
 		JSettlersGame game = new JSettlersGame(loader, initialGameState);
 		game.setTutorial(true);
+		gameStarter.setStartingGame(game.start());
+		((MainMenuNavigator) getActivity()).showGame();
+	}
+
+	@Override
+	public void showCampaign(Consumer<UIPanel> showContent, Runnable onBack) {
+		List<CampaignMission> missions = createCampaignMissions(ECampaign.ROMAN);
+		showContent.accept(new CampaignPanel(ECampaign.ROMAN, missions, this::startCampaignGame, onBack));
+	}
+
+	private static List<CampaignMission> createCampaignMissions(ECampaign campaign) {
+		List<CampaignMission> missions = new ArrayList<>();
+		for(int i = 1; i <= campaign.getMissionCount(); i++) {
+			missions.add(new CampaignMission(campaign, i, i == 1));
+		}
+		return missions;
+	}
+
+	private void startCampaignGame(CampaignMission mission) {
+		String settlersFolder = PreferenceManager.getDefaultSharedPreferences(getActivity())
+				.getString(AndroidResourcesLoader.ORIGINAL_SETTLERS_FILES_PATH_SETTING_KEY, null);
+		if(settlersFolder == null) {
+			return;
+		}
+
+		CampaignMapProvider mapProvider = new CampaignMapProvider(new File(settlersFolder));
+		MapLoader mapLoader;
+		try {
+			mapLoader = mapProvider.loadMission(mission);
+		} catch(MapLoadException e) {
+			return;
+		}
+
+		PlayerSetting[] playerSettings = PlayerSetting.createDefaultSettings((byte) 0, (byte) mapLoader.getMaxPlayers());
+		InitialGameState initialGameState = new InitialGameState((byte) 0, playerSettings, System.currentTimeMillis(),
+				EMapStartResources.HIGH_GOODS, EPeaceTime.WITHOUT);
+		JSettlersGame game = new JSettlersGame(mapLoader, initialGameState);
 		gameStarter.setStartingGame(game.start());
 		((MainMenuNavigator) getActivity()).showGame();
 	}

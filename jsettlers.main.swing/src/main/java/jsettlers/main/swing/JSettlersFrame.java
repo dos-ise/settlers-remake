@@ -21,6 +21,8 @@ import java.awt.HeadlessException;
 import java.awt.KeyboardFocusManager;
 import java.awt.event.KeyEvent;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.function.Consumer;
@@ -45,6 +47,8 @@ import go.graphics.text.EFontSize;
 import jsettlers.common.CommitInfo;
 import jsettlers.common.action.EActionType;
 import jsettlers.common.action.SaveAction;
+import jsettlers.common.campaign.CampaignMission;
+import jsettlers.common.campaign.ECampaign;
 import jsettlers.common.menu.EGameError;
 import jsettlers.common.menu.EPeaceTime;
 import jsettlers.common.menu.EProgressState;
@@ -62,6 +66,7 @@ import jsettlers.graphics.localization.Labels;
 import jsettlers.graphics.map.ETextDrawPosition;
 import jsettlers.graphics.map.MapContent;
 import jsettlers.graphics.map.draw.ImageProvider;
+import jsettlers.graphics.menu.CampaignPanel;
 import jsettlers.graphics.menu.GameDataActions;
 import jsettlers.graphics.menu.GameDataPanel;
 import jsettlers.graphics.menu.MainMenuActions;
@@ -74,7 +79,9 @@ import jsettlers.graphics.menu.MultiplayerPickerPanel;
 import jsettlers.graphics.ui.Label;
 import jsettlers.graphics.ui.TextInputDialog;
 import jsettlers.graphics.ui.UIPanel;
+import jsettlers.logic.campaign.CampaignMapProvider;
 import jsettlers.logic.map.loading.EMapStartResources;
+import jsettlers.logic.map.loading.MapLoadException;
 import jsettlers.logic.map.loading.MapLoader;
 import jsettlers.logic.map.loading.list.MapList;
 import jsettlers.logic.map.loading.newmap.MapFileHeader;
@@ -229,6 +236,11 @@ public class JSettlersFrame extends JFrame {
 			@Override
 			public void showMultiplayerGame(Consumer<UIPanel> showContent, Runnable onBack) {
 				showMultiplayerConnection(showContent, onBack);
+			}
+
+			@Override
+			public void showCampaign(Consumer<UIPanel> showContent, Runnable onBack) {
+				showCampaignSelection(showContent, onBack);
 			}
 
 			@Override
@@ -449,6 +461,70 @@ public class JSettlersFrame extends JFrame {
 		JSettlersGame game = new JSettlersGame(mapLoader, initialGameState);
 		game.setTutorial(true);
 		showStartingGamePanel(game.start());
+	}
+
+	/**
+	 * Shows the campaign selection in the shared main menu's content area.
+	 *
+	 * @param showContent
+	 *            Displays a panel in the main menu's content area.
+	 * @param onBack
+	 *            Returns to the main menu content.
+	 */
+	private void showCampaignSelection(Consumer<UIPanel> showContent, Runnable onBack) {
+		List<CampaignMission> missions = createCampaignMissions(ECampaign.ROMAN);
+		showContent.accept(new CampaignPanel(ECampaign.ROMAN, missions, this::startCampaignGame, onBack));
+	}
+
+	/**
+	 * Creates the mission list of a campaign. Currently only the first mission is unlocked; the
+	 * remaining missions are shown as locked.
+	 *
+	 * @param campaign
+	 *            The campaign to create the missions for.
+	 * @return The missions of the campaign.
+	 */
+	private static List<CampaignMission> createCampaignMissions(ECampaign campaign) {
+		List<CampaignMission> missions = new ArrayList<>();
+		for(int i = 1; i <= campaign.getMissionCount(); i++) {
+			missions.add(new CampaignMission(campaign, i, i == 1));
+		}
+		return missions;
+	}
+
+	/**
+	 * Starts a campaign mission: loads its map from the original Settlers 3 data folder and starts a
+	 * single player game on it.
+	 *
+	 * @param mission
+	 *            The mission to start.
+	 */
+	private void startCampaignGame(CampaignMission mission) {
+		String settlersFolder = SettingsManager.getInstance().getSettlersFolder();
+		if(settlersFolder == null) {
+			showCampaignMapNotFound(mission);
+			return;
+		}
+
+		CampaignMapProvider mapProvider = new CampaignMapProvider(new File(settlersFolder));
+		MapLoader mapLoader;
+		try {
+			mapLoader = mapProvider.loadMission(mission);
+		} catch(MapLoadException e) {
+			showCampaignMapNotFound(mission);
+			return;
+		}
+
+		PlayerSetting[] playerSettings = PlayerSetting.createDefaultSettings((byte) 0, (byte) mapLoader.getMaxPlayers());
+		InitialGameState initialGameState = new InitialGameState((byte) 0, playerSettings, System.currentTimeMillis(),
+				EMapStartResources.HIGH_GOODS, EPeaceTime.WITHOUT);
+		JSettlersGame game = new JSettlersGame(mapLoader, initialGameState);
+		showStartingGamePanel(game.start());
+	}
+
+	private void showCampaignMapNotFound(CampaignMission mission) {
+		JOptionPane.showMessageDialog(this, Labels.getString("campaign-map-not-found", mission.getMapFileName()),
+				Labels.getString("errordlg-header"), JOptionPane.ERROR_MESSAGE);
 	}
 
 	private static jsettlers.graphics.menu.JoinGamePlayerSlotData[] toJoinGameSlots(PlayerSetting[] playerSettings) {
